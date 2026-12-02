@@ -1,0 +1,9 @@
+/build/
+*.tgz
+*.tar.gz
+*.log
+*.pcap
+*.pcapng
+.DS_Store
+.env
+*.bak

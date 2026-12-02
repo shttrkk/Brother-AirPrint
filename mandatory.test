@@ -1,0 +1,11 @@
+{
+  NAME "Query AirPrint state attributes"
+  OPERATION Get-Printer-Attributes
+  GROUP operation-attributes-tag
+  ATTR charset attributes-charset utf-8
+  ATTR language attributes-natural-language en
+  ATTR uri printer-uri $uri
+  ATTR keyword requested-attributes media-source-supported,printer-input-tray,printer-mandatory-job-attributes,printer-state-reasons
+  STATUS successful-ok
+  DISPLAY printer-attributes
+}

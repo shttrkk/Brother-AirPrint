@@ -1,0 +1,81 @@
+#!/bin/sh
+
+# FreshTomato executes *.autorun from the root of every mounted USB volume and
+# passes the mount point as $1. Keep this script at the root of the ENTWARE
+# volume, with the Entware tree in ENTWARE/opt.
+
+TAG=entware-airprint
+USB_ROOT="$1"
+OPT_SOURCE="${USB_ROOT}/opt"
+
+case "$USB_ROOT" in
+    /tmp/mnt/*) ;;
+    *) logger -t "$TAG" "Refusing unexpected mount point: $USB_ROOT"; exit 1 ;;
+esac
+
+if [ ! -x "${OPT_SOURCE}/etc/init.d/rc.unslung" ]; then
+    logger -t "$TAG" "No Entware tree below $USB_ROOT; skipping"
+    exit 0
+fi
+
+# FreshTomato can leave a stale /opt bind after a USB reset. Replace it only
+# when the expected Entware tree is not currently visible.
+if [ ! -x /opt/etc/init.d/rc.unslung ]; then
+    /bin/umount /opt 2>/dev/null
+    if ! /bin/mount -o bind "$OPT_SOURCE" /opt; then
+        logger -t "$TAG" "Failed to bind $OPT_SOURCE to /opt"
+        exit 1
+    fi
+fi
+
+# FreshTomato rebuilds /etc/group in RAM at every boot. Avahi 0.6.32 from this
+# Entware feed is compiled to drop privileges to nobody:nogroup, but the stock
+# post-boot group file only contains nobody. Create the matching volatile group
+# before rc.unslung reaches S42avahi-daemon. The GID is already nobody's GID.
+if ! grep -q '^nogroup:' /etc/group; then
+    printf '%s\n' 'nogroup:x:65534:' >> /etc/group
+fi
+
+# Stop stale processes after a USB reconnect, then start Entware services in
+# their S-number order. This never reboots the router and does not touch p910nd.
+/opt/etc/init.d/rc.unslung stop
+sleep 1
+/opt/etc/init.d/rc.unslung start
+
+# dbus can publish its PID before its socket is ready on this slow MIPS router.
+WAIT_COUNT=0
+while [ ! -S /opt/var/run/dbus/system_bus_socket ] && [ "$WAIT_COUNT" -lt 20 ]; do
+    sleep 1
+    WAIT_COUNT=`expr "$WAIT_COUNT" + 1`
+done
+
+for SERVICE in S42avahi-daemon S60cupsd S65airprint-bridge; do
+    if [ -x "/opt/etc/init.d/${SERVICE}" ]; then
+        "/opt/etc/init.d/${SERVICE}" check >/dev/null 2>&1 || \
+            "/opt/etc/init.d/${SERVICE}" start
+    fi
+done
+
+# Run the watchdog from RAM so a later USB failure is still logged clearly.
+if [ -x /opt/sbin/airprint-healthcheck ]; then
+    cp /opt/sbin/airprint-healthcheck /tmp/airprint-healthcheck
+    chmod 755 /tmp/airprint-healthcheck
+    cru d AirPrintWatchdog >/dev/null 2>&1
+    cru a AirPrintWatchdog "*/2 * * * * /tmp/airprint-healthcheck"
+    /tmp/airprint-healthcheck
+
+    # FreshTomato's first NTP synchronization restarts DDNS late in boot and
+    # can SIGTERM an already healthy Entware avahi-daemon. Cover that narrow
+    # boot window without keeping another permanent daemon: the lock inside
+    # airprint-healthcheck also makes overlap with cron harmless.
+    (
+        BOOT_CHECK=0
+        while [ "$BOOT_CHECK" -lt 6 ]; do
+            sleep 30
+            /tmp/airprint-healthcheck
+            BOOT_CHECK=`expr "$BOOT_CHECK" + 1`
+        done
+    ) >/dev/null 2>&1 &
+fi
+
+logger -t "$TAG" "AirPrint stack restored from $USB_ROOT"

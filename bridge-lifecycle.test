@@ -1,0 +1,58 @@
+{
+  NAME "Create-Job returns required job attributes"
+  OPERATION Create-Job
+  GROUP operation-attributes-tag
+  ATTR charset attributes-charset utf-8
+  ATTR language attributes-natural-language en
+  ATTR uri printer-uri $uri
+  ATTR name requesting-user-name test
+  ATTR name job-name Lifecycle-Test
+  STATUS successful-ok
+  EXPECT job-id
+  EXPECT job-uri
+  EXPECT job-state
+  EXPECT job-state-reasons
+  DISPLAY job-attributes
+}
+{
+  NAME "Get-Job-Attributes reports pending-held job"
+  OPERATION Get-Job-Attributes
+  GROUP operation-attributes-tag
+  ATTR charset attributes-charset utf-8
+  ATTR language attributes-natural-language en
+  ATTR uri printer-uri $uri
+  ATTR integer job-id $job-id
+  ATTR keyword requested-attributes job-id,job-uri,job-name,job-state,job-state-reasons,job-state-message
+  STATUS successful-ok
+  EXPECT job-id
+  EXPECT job-uri
+  EXPECT job-state
+  EXPECT job-state-reasons
+  DISPLAY job-attributes
+}
+{
+  NAME "Cancel-Job succeeds"
+  OPERATION Cancel-Job
+  GROUP operation-attributes-tag
+  ATTR charset attributes-charset utf-8
+  ATTR language attributes-natural-language en
+  ATTR uri printer-uri $uri
+  ATTR integer job-id $job-id
+  STATUS successful-ok
+}
+{
+  NAME "Canceled job remains queryable"
+  OPERATION Get-Job-Attributes
+  GROUP operation-attributes-tag
+  ATTR charset attributes-charset utf-8
+  ATTR language attributes-natural-language en
+  ATTR uri printer-uri $uri
+  ATTR integer job-id $job-id
+  ATTR keyword requested-attributes job-id,job-uri,job-name,job-state,job-state-reasons,job-state-message
+  STATUS successful-ok
+  EXPECT job-id
+  EXPECT job-uri
+  EXPECT job-state
+  EXPECT job-state-reasons
+  DISPLAY job-attributes
+}

@@ -1,0 +1,11 @@
+{
+  NAME "Query exact iOS capability set"
+  OPERATION Get-Printer-Attributes
+  GROUP operation-attributes-tag
+  ATTR charset attributes-charset utf-8
+  ATTR language attributes-natural-language en
+  ATTR uri printer-uri $uri
+  ATTR keyword requested-attributes copies-supported,document-format-supported,document-password-supported,finishings-col-database,finishings-supported,identify-actions-supported,job-account-id-supported,job-presets-supported,jpeg-features-supported,jpeg-k-octets-supported,jpeg-x-dimension-supported,jpeg-y-dimension-supported,landscape-orientation-requested-preferred,media-col-ready,media-col-supported,media-source-supported,media-type-supported,operations-supported,output-bin-default,output-bin-supported,pdf-k-octets-supported,print-color-mode-supported,print-quality-supported,print-scaling-supported,printer-charge-info-uri,printer-input-tray,printer-mandatory-job-attributes,printer-more-info,printer-output-tray,printer-state-reasons,printer-strings-uri,printer-supply-info-uri,sides-supported
+  STATUS successful-ok
+  DISPLAY printer-attributes
+}

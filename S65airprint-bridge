@@ -1,0 +1,38 @@
+#!/bin/sh
+
+ENABLED=yes
+PROG=/opt/sbin/airprint-bridge
+LOG=/opt/var/log/airprint-bridge.log
+
+start() {
+    [ "$ENABLED" = "yes" ] || return 0
+    if pidof airprint-bridge >/dev/null 2>&1; then
+        echo "airprint-bridge already running"
+        return 0
+    fi
+    "$PROG" -listen 0.0.0.0:8636 \
+        -backend-http http://127.0.0.1:631/printers/Brother_HL_L2300D \
+        -backend-ipp ipp://127.0.0.1:631/printers/Brother_HL_L2300D \
+        -public-uri ipp://rt-n66u-airprint.local:8636/ipp/print \
+        >>"$LOG" 2>&1 &
+    sleep 1
+    pidof airprint-bridge >/dev/null 2>&1
+}
+
+stop() {
+    killall airprint-bridge 2>/dev/null || true
+    i=0
+    while pidof airprint-bridge >/dev/null 2>&1 && [ "$i" -lt 10 ]; do
+        sleep 1
+        i=`expr "$i" + 1`
+    done
+    ! pidof airprint-bridge >/dev/null 2>&1
+}
+
+case "$1" in
+    start) start ;;
+    stop) stop ;;
+    restart) stop && start ;;
+    check) pidof airprint-bridge >/dev/null 2>&1 ;;
+    *) echo "Usage: $0 {start|stop|restart|check}"; exit 1 ;;
+esac

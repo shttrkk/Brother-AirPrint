@@ -1,0 +1,11 @@
+{
+  NAME "Query exact initial iOS set"
+  OPERATION Get-Printer-Attributes
+  GROUP operation-attributes-tag
+  ATTR charset attributes-charset utf-8
+  ATTR language attributes-natural-language en
+  ATTR uri printer-uri $uri
+  ATTR keyword requested-attributes document-format-supported,output-mode-supported,print-color-mode-supported,printer-dns-sd-name,printer-kind,printer-location,printer-make-and-model,printer-more-info,printer-name,printer-uuid,sides-supported,urf-supported,uri-authentication-supported
+  STATUS successful-ok
+  DISPLAY printer-attributes
+}

@@ -1,0 +1,59 @@
+#!/bin/sh
+
+TAG=airprint-watchdog
+LOCK=/tmp/airprint-watchdog.lock
+
+if ! mkdir "$LOCK" 2>/dev/null; then
+    exit 0
+fi
+trap 'rmdir "$LOCK"' EXIT HUP INT TERM
+
+ensure_avahi_group() {
+    if ! grep -q '^nogroup:' /etc/group; then
+        printf '%s\n' 'nogroup:x:65534:' >> /etc/group
+    fi
+}
+
+if ! grep -q ' /opt ' /proc/mounts || [ ! -x /opt/etc/init.d/rc.unslung ]; then
+    logger -t "$TAG" "ERROR: /opt is not mounted; replace/reseat Entware storage"
+    exit 1
+fi
+
+if [ ! -c /dev/lp0 ] && [ ! -e /dev/usb/lp0 ]; then
+    logger -t "$TAG" "ERROR: Brother USB printer device is absent"
+fi
+
+# p910nd belongs to FreshTomato. Report its failure but do not restart the
+# router USB subsystem, which could disconnect Entware during an active job.
+pidof p9100d >/dev/null 2>&1 || logger -t "$TAG" "ERROR: FreshTomato p9100d is not running"
+
+if ! pidof cupsd >/dev/null 2>&1; then
+    logger -t "$TAG" "Recovering cupsd"
+    /opt/etc/init.d/S60cupsd start
+fi
+
+if ! pidof airprint-bridge >/dev/null 2>&1; then
+    logger -t "$TAG" "Recovering airprint-bridge"
+    /opt/etc/init.d/S65airprint-bridge start
+fi
+
+if ! pidof avahi-daemon >/dev/null 2>&1; then
+    logger -t "$TAG" "Recovering avahi-daemon"
+    ensure_avahi_group
+    /opt/etc/init.d/S42avahi-daemon start
+fi
+
+# Validate the installed custom path without generating a print job.
+if [ ! -x /opt/lib/cups/filter/urftoraster-fast ]; then
+    logger -t "$TAG" "ERROR: urftoraster-fast is missing"
+fi
+if ! grep -q 'image/urf application/vnd.cups-raster 1 urftoraster-fast' \
+        /opt/share/cups/mime/airprint-fast.convs 2>/dev/null; then
+    logger -t "$TAG" "ERROR: AirPrint URF MIME route is missing"
+fi
+if ! grep -q 'cupsFilter:.*rastertobrlaser' \
+        /opt/etc/cups/ppd/Brother_HL_L2300D.ppd 2>/dev/null; then
+    logger -t "$TAG" "ERROR: Brother PPD/filter route is invalid"
+fi
+
+exit 0
